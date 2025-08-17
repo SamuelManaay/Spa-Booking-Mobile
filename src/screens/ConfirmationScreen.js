@@ -8,29 +8,13 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
+import { useAppSettings } from '../context/AppSettingsContext';
 import ApiService from '../services/ApiService';
 
 
 export default function ConfirmationScreen({ route, navigation }) {
+  const { appSettings, getThemeColors } = useAppSettings();
   const { appointmentData } = route.params;
-  const [appSettings, setAppSettings] = useState({ color_theme: '#9FB9C7,#5B9CF1' });
-
-  useEffect(() => {
-    loadAppSettings();
-  }, []);
-
-  const loadAppSettings = async () => {
-    try {
-      const data = await ApiService.getAppSettings();
-      setAppSettings(data);
-    } catch (error) {
-      console.log('Using default settings');
-    }
-  };
-
-  const getThemeColors = () => {
-    return appSettings.color_theme ? appSettings.color_theme.split(',') : ['#9FB9C7', '#5B9CF1'];
-  };
 
   const formatDateTime = (datetime) => {
     const [date, time] = datetime.split(' ');
@@ -71,21 +55,25 @@ export default function ConfirmationScreen({ route, navigation }) {
   };
 
   return (
-    <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
+    <View style={styles.container}>
       <LinearGradient
-        colors={['#48bb78', '#38a169']}
-        style={styles.header}
+        colors={[...getThemeColors(), '#667eea']}
+        style={styles.backgroundGradient}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
       >
-        <View style={styles.successIconContainer}>
-          <View style={styles.successIcon}>
-            <Ionicons name="checkmark" size={50} color="white" />
+        <ScrollView style={styles.scrollContainer} showsVerticalScrollIndicator={false}>
+          <View style={styles.headerSection}>
+            <View style={styles.successIconContainer}>
+              <View style={styles.successIcon}>
+                <Ionicons name="checkmark" size={50} color="white" />
+              </View>
+            </View>
+            <Text style={styles.title}>Booking Confirmed!</Text>
+            <Text style={styles.subtitle}>Your appointment has been successfully scheduled</Text>
           </View>
-        </View>
-        <Text style={styles.title}>Booking Confirmed!</Text>
-        <Text style={styles.subtitle}>Your appointment has been successfully scheduled</Text>
-      </LinearGradient>
 
-      <View style={styles.appointmentCard}>
+          <View style={styles.appointmentCard}>
         <LinearGradient
           colors={getThemeColors()}
           style={styles.cardGradient}
@@ -187,7 +175,7 @@ export default function ConfirmationScreen({ route, navigation }) {
       <View style={styles.contactCard}>
         <Text style={styles.contactTitle}>Need to make changes?</Text>
         <Text style={styles.contactText}>
-          (555) 123-SERENE{"\n"}info@serenityspa.com
+          {appSettings.contact_number}{"\n"}{appSettings.email}
         </Text>
       </View>
 
@@ -214,17 +202,24 @@ export default function ConfirmationScreen({ route, navigation }) {
             <Ionicons name="home" size={20} color="white" />
           </LinearGradient>
         </TouchableOpacity>
-      </View>
-    </ScrollView>
+          </View>
+        </ScrollView>
+      </LinearGradient>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f8fafc',
   },
-  header: {
+  backgroundGradient: {
+    flex: 1,
+  },
+  scrollContainer: {
+    flex: 1,
+  },
+  headerSection: {
     alignItems: 'center',
     paddingVertical: 50,
     paddingHorizontal: 30,

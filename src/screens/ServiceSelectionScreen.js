@@ -10,33 +10,19 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
-
+import { useAppSettings } from '../context/AppSettingsContext';
 import ApiService from '../services/ApiService';
 
 export default function ServiceSelectionScreen({ navigation }) {
+  const { getThemeColors } = useAppSettings();
   const [services, setServices] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedServices, setSelectedServices] = useState([]);
-  const [appSettings, setAppSettings] = useState({ color_theme: '#9FB9C7,#5B9CF1' });
   const [expandedItems, setExpandedItems] = useState({});
 
   useEffect(() => {
     loadServices();
-    loadAppSettings();
   }, []);
-
-  const loadAppSettings = async () => {
-    try {
-      const data = await ApiService.getAppSettings();
-      setAppSettings(data);
-    } catch (error) {
-      console.log('Using default settings');
-    }
-  };
-
-  const getThemeColors = () => {
-    return appSettings.color_theme ? appSettings.color_theme.split(',') : ['#9FB9C7', '#5B9CF1'];
-  };
 
   const loadServices = async () => {
     try {
@@ -187,40 +173,52 @@ export default function ServiceSelectionScreen({ navigation }) {
 
   return (
     <View style={styles.container}>
-      <View style={styles.header}>
-        <Text style={styles.headerTitle}>Choose Your Service</Text>
-        <Text style={styles.headerSubtitle}>Select from our premium wellness treatments</Text>
-      </View>
+      <LinearGradient
+        colors={[...getThemeColors(), '#667eea']}
+        style={styles.backgroundGradient}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+      >
+        <View style={styles.floatingElements}>
+          <View style={styles.floatingCircle1} />
+          <View style={styles.floatingCircle2} />
+        </View>
+        
+        <View style={styles.header}>
+          <Text style={styles.headerTitle}>Choose Your Service</Text>
+          <Text style={styles.headerSubtitle}>Select from our premium wellness treatments</Text>
+        </View>
 
-      <FlatList
-        data={services}
-        renderItem={renderServiceCard}
-        keyExtractor={(item) => item.id?.toString() || Math.random().toString()}
-        contentContainerStyle={styles.servicesList}
-        showsVerticalScrollIndicator={false}
-      />
+        <FlatList
+          data={services}
+          renderItem={renderServiceCard}
+          keyExtractor={(item) => item.id?.toString() || Math.random().toString()}
+          contentContainerStyle={styles.servicesList}
+          showsVerticalScrollIndicator={false}
+        />
 
-      <View style={styles.footer}>
-        <TouchableOpacity
-          style={[styles.continueButton, selectedServices.length === 0 && styles.disabledButton]}
-          onPress={handleContinue}
-          disabled={selectedServices.length === 0}
-        >
-          <LinearGradient
-            colors={selectedServices.length > 0 ? getThemeColors() : ['#cbd5e0', '#a0aec0']}
-            style={styles.buttonGradient}
+        <View style={styles.footer}>
+          <TouchableOpacity
+            style={[styles.continueButton, selectedServices.length === 0 && styles.disabledButton]}
+            onPress={handleContinue}
+            disabled={selectedServices.length === 0}
           >
-            <Text style={[styles.buttonText, selectedServices.length === 0 && styles.disabledButtonText]}>
-              Continue to Booking ({selectedServices.length})
-            </Text>
-            <Ionicons 
-              name="arrow-forward" 
-              size={20} 
-              color={selectedServices.length > 0 ? 'white' : '#718096'} 
-            />
-          </LinearGradient>
-        </TouchableOpacity>
-      </View>
+            <LinearGradient
+              colors={selectedServices.length > 0 ? ['rgba(255,255,255,0.2)', 'rgba(255,255,255,0.1)'] : ['rgba(255,255,255,0.1)', 'rgba(255,255,255,0.05)']}
+              style={styles.buttonGradient}
+            >
+              <Text style={[styles.buttonText, selectedServices.length === 0 && styles.disabledButtonText]}>
+                Continue to Booking ({selectedServices.length})
+              </Text>
+              <Ionicons 
+                name="arrow-forward" 
+                size={20} 
+                color={selectedServices.length > 0 ? 'white' : 'rgba(255,255,255,0.5)'} 
+              />
+            </LinearGradient>
+          </TouchableOpacity>
+        </View>
+      </LinearGradient>
     </View>
   );
 }
@@ -228,7 +226,34 @@ export default function ServiceSelectionScreen({ navigation }) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f8fafc',
+  },
+  backgroundGradient: {
+    flex: 1,
+  },
+  floatingElements: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+  },
+  floatingCircle1: {
+    position: 'absolute',
+    top: '10%',
+    right: '5%',
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: 'rgba(255,255,255,0.1)',
+  },
+  floatingCircle2: {
+    position: 'absolute',
+    bottom: '15%',
+    left: '8%',
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    backgroundColor: 'rgba(255,255,255,0.08)',
   },
   loadingContainer: {
     flex: 1,
@@ -238,23 +263,23 @@ const styles = StyleSheet.create({
   loadingText: {
     marginTop: 10,
     fontSize: 16,
-    color: '#4a5568',
+    color: 'white',
   },
   header: {
     padding: 25,
-    backgroundColor: 'white',
+    backgroundColor: 'rgba(255,255,255,0.1)',
     borderBottomWidth: 1,
-    borderBottomColor: '#e2e8f0',
+    borderBottomColor: 'rgba(255,255,255,0.2)',
   },
   headerTitle: {
     fontSize: 28,
     fontWeight: '700',
-    color: '#1a202c',
+    color: 'white',
     marginBottom: 8,
   },
   headerSubtitle: {
     fontSize: 16,
-    color: '#4a5568',
+    color: 'rgba(255,255,255,0.8)',
     lineHeight: 22,
   },
   servicesList: {
@@ -414,14 +439,9 @@ const styles = StyleSheet.create({
   },
   footer: {
     padding: 20,
-    backgroundColor: 'white',
+    backgroundColor: 'rgba(255,255,255,0.1)',
     borderTopWidth: 1,
-    borderTopColor: '#e2e8f0',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: -2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 8,
+    borderTopColor: 'rgba(255,255,255,0.2)',
   },
   continueButton: {
     borderRadius: 20,
@@ -445,6 +465,6 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
   disabledButtonText: {
-    color: '#a0aec0',
+    color: 'rgba(255,255,255,0.5)',
   },
 });

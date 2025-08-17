@@ -4,6 +4,7 @@ import { createStackNavigator } from '@react-navigation/stack';
 import { StatusBar } from 'expo-status-bar';
 import { Platform } from 'react-native';
 
+import { AppSettingsProvider } from './src/context/AppSettingsContext';
 import HomeScreen from './src/screens/HomeScreen';
 import ServiceSelectionScreen from './src/screens/ServiceSelectionScreen';
 import BookingScreen from './src/screens/BookingScreen';
@@ -16,9 +17,10 @@ const Stack = createStackNavigator();
 
 export default function App() {
   return (
-    <NavigationContainer>
-      <StatusBar style="auto" />
-      <Stack.Navigator
+    <AppSettingsProvider>
+      <NavigationContainer>
+        <StatusBar style="auto" />
+        <Stack.Navigator
         initialRouteName="Home"
         screenOptions={{
           headerStyle: {
@@ -35,8 +37,27 @@ export default function App() {
             fontSize: 18,
           },
           headerBackTitleVisible: false,
+          cardStyleInterpolator: ({ current, layouts }) => {
+            return {
+              cardStyle: {
+                transform: [
+                  {
+                    translateX: current.progress.interpolate({
+                      inputRange: [0, 1],
+                      outputRange: [layouts.screen.width, 0],
+                    }),
+                  },
+                ],
+                opacity: current.progress.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [0, 1],
+                }),
+              },
+            };
+          },
         }}
       >
+
         <Stack.Screen 
           name="Home" 
           component={HomeScreen}
@@ -95,7 +116,8 @@ export default function App() {
             headerTitleAlign: 'center'
           }}
         />
-      </Stack.Navigator>
-    </NavigationContainer>
+        </Stack.Navigator>
+      </NavigationContainer>
+    </AppSettingsProvider>
   );
 }

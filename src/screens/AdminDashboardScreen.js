@@ -11,15 +11,18 @@ import {
   TextInput,
   ScrollView,
   Switch,
+  Platform,
 } from 'react-native';
+import DateTimePicker from '@react-native-community/datetimepicker';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
+import { useAppSettings } from '../context/AppSettingsContext';
 import ApiService from '../services/ApiService';
 
 export default function AdminDashboardScreen({ navigation }) {
+  const { appSettings, getThemeColors, updateAppSettings } = useAppSettings();
   const [appointments, setAppointments] = useState([]);
   const [services, setServices] = useState([]);
-  const [appSettings, setAppSettings] = useState({});
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('appointments');
   const [showTodayModal, setShowTodayModal] = useState(false);
@@ -30,11 +33,13 @@ export default function AdminDashboardScreen({ navigation }) {
   const [editingService, setEditingService] = useState(null);
   const [editingSettings, setEditingSettings] = useState(null);
   const [upcomingNotification, setUpcomingNotification] = useState(null);
+  const [selectedDate, setSelectedDate] = useState(new Date());
+  const [showDatePicker, setShowDatePicker] = useState(false);
+  const [showTimePicker, setShowTimePicker] = useState(false);
 
   useEffect(() => {
     loadAppointments();
     loadServices();
-    loadAppSettings();
     const interval = setInterval(checkUpcomingBookings, 60000); // Check every minute
     return () => clearInterval(interval);
   }, []);
@@ -65,22 +70,7 @@ export default function AdminDashboardScreen({ navigation }) {
     }
   };
 
-  const loadAppSettings = async () => {
-    try {
-      const data = await ApiService.getAppSettings();
-      setAppSettings(data);
-    } catch (error) {
-      console.log('App settings not found, using defaults');
-      setAppSettings({
-        app_name: 'Serenity Spa',
-        app_desc: 'Premium wellness treatments to rejuvenate your body, mind, and spirit.',
-        contact_number: '(555) 123-SERENE',
-        email: 'info@serenityspa.com',
-        color_theme: '#9FB9C7,#5B9CF1',
-        app_logo: 'flower'
-      });
-    }
-  };
+
 
   const getTodayBookings = () => {
     const today = new Date();
@@ -195,18 +185,13 @@ export default function AdminDashboardScreen({ navigation }) {
   const handleSaveSettings = async () => {
     try {
       await ApiService.updateAppSettings(editingSettings);
+      updateAppSettings(editingSettings);
       setShowSettingsModal(false);
       setEditingSettings(null);
-      setAppSettings(editingSettings); // Update local state immediately
-      loadAppSettings();
       Alert.alert('Success', 'App settings updated successfully');
     } catch (error) {
       Alert.alert('Error', 'Failed to update app settings');
     }
-  };
-
-  const getThemeColors = () => {
-    return appSettings.color_theme ? appSettings.color_theme.split(',') : ['#9FB9C7', '#5B9CF1'];
   };
 
   const handleSaveService = async () => {
@@ -488,7 +473,7 @@ export default function AdminDashboardScreen({ navigation }) {
       </Modal>
 
       {/* Edit Appointment Modal */}
-      <Modal visible={showEditModal} animationType="slide" presentationStyle="pageSheet">
+      <Modal visible={showEditModal} animationType="slide" presentationStyle="fullScreen">
         <View style={styles.modalContainer}>
           <View style={styles.modalHeader}>
             <Text style={styles.modalTitle}>Edit Appointment</Text>
@@ -497,7 +482,7 @@ export default function AdminDashboardScreen({ navigation }) {
             </TouchableOpacity>
           </View>
           {editingAppointment && (
-            <ScrollView style={styles.editForm}>
+            <ScrollView style={styles.editForm} contentContainerStyle={styles.editFormContent}>
               <View style={styles.inputGroup}>
                 <Text style={styles.inputLabel}>Name</Text>
                 <TextInput
@@ -515,12 +500,192 @@ export default function AdminDashboardScreen({ navigation }) {
                 />
               </View>
               <View style={styles.inputGroup}>
-                <Text style={styles.inputLabel}>Phone</Text>
+                <Text style={styles.inputLabel}>Mobile Number</Text>
                 <TextInput
                   style={styles.input}
                   value={editingAppointment.contact_number}
                   onChangeText={(text) => setEditingAppointment({...editingAppointment, contact_number: text})}
+                  keyboardType="phone-pad"
+                  maxLength={15}
                 />
+              </View>
+              <View style={styles.inputGroup}>
+                <Text style={styles.inputLabel}>Services</Text>
+                <ScrollView style={styles.serviceSelector} nestedScrollEnabled={true}>
+                  {services.map((service) => {
+                    const isSelected = editingAppointment.service.includes(service.name);
+                    return (
+                      <TouchableOpacity
+                        key={service.id}
+                        style={[styles.serviceOption, isSelected && styles.selectedServiceOption]}
+                        onPress={() => {
+                          const currentServices = editingAppointment.service.split(', ').filter(s => s.trim());
+                          let newServices;
+                          if (isSelected) {
+                            newServices = currentServices.filter(s => s !== service.name);
+                          } else {
+                            newServices = [...currentServices, service.name];
+                          }
+                          setEditingAppointment({...editingAppointment, service: newServices.join(', ')});
+                        }}
+                      >
+                        <View style={[styles.checkbox, isSelected && styles.checkedBox]}>
+                          {isSelected && <Ionicons name="checkmark" size={16} color="white" />}
+                        </View>
+                        <Text style={[styles.serviceOptionText, isSelected && styles.selectedServiceText]}>
+                          {service.name} (${service.price})
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </ScrollView>
+              </View>
+              <View style={styles.inputGroup}>
+                <Text style={styles.inputLabel}>Appointment Date & Time</Text>
+                <View style={styles.dateTimeContainer}>
+                  <TouchableOpacity
+                    style={styles.dateButton}
+                    onPress={() => {
+                      let currentDate = new Date();
+                      if (editingAppointment.datetime) {
+                        const parsed = new Date(editingAppointment.datetime);
+                        if (!isNaN(parsed)) currentDate = parsed;
+                      }
+                      setSelectedDate(currentDate);
+                      setShowDatePicker(true);
+                    }}
+                  >
+                    <View style={styles.dateIconContainer}>
+                      <Ionicons name="calendar" size={18} color="#5B9CF1" />
+                    </View>
+                    <View style={styles.dateTextContainer}>
+                      <Text style={styles.dateLabel}>Date</Text>
+                      <Text style={styles.dateValue}>
+                        {editingAppointment.datetime ? 
+                          new Date(editingAppointment.datetime).toLocaleDateString('en-US', {
+                            month: 'short',
+                            day: 'numeric',
+                            year: 'numeric'
+                          }) : 
+                          'Select Date'
+                        }
+                      </Text>
+                    </View>
+                  </TouchableOpacity>
+                  
+                  <TouchableOpacity
+                    style={styles.timeButton}
+                    onPress={() => {
+                      let currentDate = new Date();
+                      if (editingAppointment.datetime) {
+                        const parsed = new Date(editingAppointment.datetime);
+                        if (!isNaN(parsed)) currentDate = parsed;
+                      }
+                      setSelectedDate(currentDate);
+                      setShowTimePicker(true);
+                    }}
+                  >
+                    <View style={styles.timeIconContainer}>
+                      <Ionicons name="time" size={18} color="#5B9CF1" />
+                    </View>
+                    <View style={styles.timeTextContainer}>
+                      <Text style={styles.timeLabel}>Time</Text>
+                      <Text style={styles.timeValue}>
+                        {editingAppointment.datetime ? 
+                          new Date(editingAppointment.datetime).toLocaleTimeString('en-US', {
+                            hour: 'numeric',
+                            minute: '2-digit',
+                            hour12: true
+                          }) : 
+                          'Select Time'
+                        }
+                      </Text>
+                    </View>
+                  </TouchableOpacity>
+                </View>
+                
+                {showDatePicker && (
+                  <Modal visible={showDatePicker} transparent={true} animationType="fade">
+                    <View style={styles.pickerOverlay}>
+                      <View style={styles.pickerContainer}>
+                        <View style={styles.pickerHeader}>
+                          <Text style={styles.pickerTitle}>Select Date</Text>
+                          <TouchableOpacity onPress={() => setShowDatePicker(false)}>
+                            <Ionicons name="close" size={24} color="#4a5568" />
+                          </TouchableOpacity>
+                        </View>
+                        <DateTimePicker
+                          value={selectedDate}
+                          mode="date"
+                          display="spinner"
+                          onChange={(event, date) => {
+                            if (date) {
+                              setSelectedDate(date);
+                            }
+                          }}
+                          minimumDate={new Date()}
+                          textColor="#1a202c"
+                        />
+                        <TouchableOpacity 
+                          style={styles.pickerDoneButton}
+                          onPress={() => {
+                            const currentTime = editingAppointment.datetime ? 
+                              editingAppointment.datetime.split(' ').slice(1).join(' ') || '9:00 AM' : '9:00 AM';
+                            const formattedDate = selectedDate.toISOString().split('T')[0] + ' ' + currentTime;
+                            setEditingAppointment({...editingAppointment, datetime: formattedDate});
+                            setShowDatePicker(false);
+                          }}
+                        >
+                          <Text style={styles.pickerDoneText}>Done</Text>
+                        </TouchableOpacity>
+                      </View>
+                    </View>
+                  </Modal>
+                )}
+                
+                {showTimePicker && (
+                  <Modal visible={showTimePicker} transparent={true} animationType="fade">
+                    <View style={styles.pickerOverlay}>
+                      <View style={styles.pickerContainer}>
+                        <View style={styles.pickerHeader}>
+                          <Text style={styles.pickerTitle}>Select Time</Text>
+                          <TouchableOpacity onPress={() => setShowTimePicker(false)}>
+                            <Ionicons name="close" size={24} color="#4a5568" />
+                          </TouchableOpacity>
+                        </View>
+                        <DateTimePicker
+                          value={selectedDate}
+                          mode="time"
+                          display="spinner"
+                          onChange={(event, time) => {
+                            if (time) {
+                              setSelectedDate(time);
+                            }
+                          }}
+                          textColor="#1a202c"
+                        />
+                        <TouchableOpacity 
+                          style={styles.pickerDoneButton}
+                          onPress={() => {
+                            const currentDate = editingAppointment.datetime ? 
+                              editingAppointment.datetime.split(' ')[0] : 
+                              new Date().toISOString().split('T')[0];
+                            const timeString = selectedDate.toLocaleTimeString('en-US', {
+                              hour: 'numeric',
+                              minute: '2-digit',
+                              hour12: true
+                            });
+                            const formattedDateTime = currentDate + ' ' + timeString;
+                            setEditingAppointment({...editingAppointment, datetime: formattedDateTime});
+                            setShowTimePicker(false);
+                          }}
+                        >
+                          <Text style={styles.pickerDoneText}>Done</Text>
+                        </TouchableOpacity>
+                      </View>
+                    </View>
+                  </Modal>
+                )}
               </View>
               <TouchableOpacity style={styles.saveButton} onPress={handleSaveAppointment}>
                 <Text style={styles.saveButtonText}>Save Changes</Text>
@@ -977,6 +1142,7 @@ const styles = StyleSheet.create({
   modalContainer: {
     flex: 1,
     backgroundColor: '#f8fafc',
+    paddingTop: Platform.OS === 'ios' ? 50 : 20,
   },
   modalHeader: {
     flexDirection: 'row',
@@ -1036,6 +1202,9 @@ const styles = StyleSheet.create({
   editForm: {
     flex: 1,
     padding: 20,
+  },
+  editFormContent: {
+    paddingBottom: 100,
   },
   inputGroup: {
     marginBottom: 16,
@@ -1170,6 +1339,163 @@ const styles = StyleSheet.create({
   selectedLogo: {
     backgroundColor: '#5B9CF1',
     borderColor: '#5B9CF1',
+  },
+  serviceSelector: {
+    maxHeight: 150,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    borderRadius: 8,
+    backgroundColor: '#f8fafc',
+    paddingVertical: 8,
+  },
+  serviceOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    backgroundColor: 'white',
+    borderRadius: 8,
+    marginBottom: 8,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+  },
+  selectedServiceOption: {
+    backgroundColor: 'rgba(91, 156, 241, 0.1)',
+    borderColor: '#5B9CF1',
+  },
+  checkbox: {
+    width: 20,
+    height: 20,
+    borderRadius: 4,
+    borderWidth: 2,
+    borderColor: '#cbd5e0',
+    marginRight: 12,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  checkedBox: {
+    backgroundColor: '#5B9CF1',
+    borderColor: '#5B9CF1',
+  },
+  serviceOptionText: {
+    fontSize: 14,
+    color: '#4a5568',
+    flex: 1,
+  },
+  selectedServiceText: {
+    color: '#5B9CF1',
+    fontWeight: '600',
+  },
+  dateTimeContainer: {
+    flexDirection: 'row',
+    gap: 12,
+    marginTop: 8,
+  },
+  dateButton: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'white',
+    borderWidth: 2,
+    borderColor: '#e2e8f0',
+    borderRadius: 12,
+    padding: 16,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  timeButton: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'white',
+    borderWidth: 2,
+    borderColor: '#e2e8f0',
+    borderRadius: 12,
+    padding: 16,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  dateIconContainer: {
+    marginRight: 12,
+  },
+  timeIconContainer: {
+    marginRight: 12,
+  },
+  dateTextContainer: {
+    flex: 1,
+  },
+  timeTextContainer: {
+    flex: 1,
+  },
+  dateLabel: {
+    fontSize: 12,
+    color: '#718096',
+    fontWeight: '500',
+    marginBottom: 2,
+  },
+  timeLabel: {
+    fontSize: 12,
+    color: '#718096',
+    fontWeight: '500',
+    marginBottom: 2,
+  },
+  dateValue: {
+    fontSize: 14,
+    color: '#2d3748',
+    fontWeight: '600',
+  },
+  timeValue: {
+    fontSize: 14,
+    color: '#2d3748',
+    fontWeight: '600',
+  },
+  pickerOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  pickerContainer: {
+    backgroundColor: 'white',
+    borderRadius: 16,
+    padding: 20,
+    margin: 20,
+    minWidth: 300,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 8,
+  },
+  pickerHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 20,
+  },
+  pickerTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#1a202c',
+  },
+  pickerDoneButton: {
+    backgroundColor: '#5B9CF1',
+    paddingVertical: 12,
+    paddingHorizontal: 24,
+    borderRadius: 8,
+    alignItems: 'center',
+    marginTop: 20,
+  },
+  pickerDoneText: {
+    color: 'white',
+    fontSize: 16,
+    fontWeight: '600',
   },
   iconSelector: {
     marginTop: 8,

@@ -6,34 +6,19 @@ import {
   ScrollView,
   TouchableOpacity,
   Alert,
+  StatusBar,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
+import { useAppSettings } from '../context/AppSettingsContext';
 import ApiService from '../services/ApiService';
 
 export default function BookingReviewScreen({ route, navigation }) {
+  const { getThemeColors } = useAppSettings();
   const { bookingData, selectedServices } = route.params;
-  const [appSettings, setAppSettings] = useState({ color_theme: '#9FB9C7,#5B9CF1' });
 
   const totalPrice = selectedServices.reduce((sum, service) => sum + parseFloat(service.price), 0);
   const totalDuration = selectedServices.reduce((sum, service) => sum + parseInt(service.duration), 0);
-
-  useEffect(() => {
-    loadAppSettings();
-  }, []);
-
-  const loadAppSettings = async () => {
-    try {
-      const data = await ApiService.getAppSettings();
-      setAppSettings(data);
-    } catch (error) {
-      console.log('Using default settings');
-    }
-  };
-
-  const getThemeColors = () => {
-    return appSettings.color_theme ? appSettings.color_theme.split(',') : ['#9FB9C7', '#5B9CF1'];
-  };
 
   const handleConfirmBooking = async () => {
     try {
@@ -64,17 +49,29 @@ export default function BookingReviewScreen({ route, navigation }) {
   };
 
   return (
-    <ScrollView style={styles.container}>
+    <View style={styles.container}>
+      <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
       <LinearGradient
-        colors={getThemeColors()}
-        style={styles.header}
+        colors={[...getThemeColors(), '#667eea']}
+        style={styles.backgroundGradient}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
       >
-        <Ionicons name="checkmark-circle-outline" size={60} color="white" />
-        <Text style={styles.title}>Review Your Booking</Text>
-        <Text style={styles.subtitle}>Please confirm all details are correct</Text>
-      </LinearGradient>
+        <View style={styles.floatingElements}>
+          <View style={styles.floatingCircle1} />
+          <View style={styles.floatingCircle2} />
+        </View>
+        
+        <ScrollView style={styles.scrollContainer} contentContainerStyle={styles.scrollContent}>
+          <View style={styles.headerSection}>
+            <View style={styles.logoBackground}>
+              <Ionicons name="checkmark-circle-outline" size={40} color="white" />
+            </View>
+            <Text style={styles.title}>Review Your Booking</Text>
+            <Text style={styles.subtitle}>Please confirm all details are correct</Text>
+          </View>
 
-      <View style={styles.content}>
+          <View style={styles.content}>
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Selected Services</Text>
           {selectedServices.map((service, index) => (
@@ -166,37 +163,84 @@ export default function BookingReviewScreen({ route, navigation }) {
             </LinearGradient>
           </TouchableOpacity>
         </View>
-      </View>
-    </ScrollView>
+          </View>
+        </ScrollView>
+      </LinearGradient>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f8fafc',
   },
-  header: {
+  backgroundGradient: {
+    flex: 1,
+  },
+  floatingElements: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+  },
+  floatingCircle1: {
+    position: 'absolute',
+    top: '15%',
+    right: '10%',
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: 'rgba(255,255,255,0.1)',
+  },
+  floatingCircle2: {
+    position: 'absolute',
+    bottom: '20%',
+    left: '5%',
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    backgroundColor: 'rgba(255,255,255,0.08)',
+  },
+  scrollContainer: {
+    flex: 1,
+  },
+  scrollContent: {
+    paddingTop: 60,
+    paddingBottom: 40,
+  },
+  headerSection: {
     alignItems: 'center',
-    paddingVertical: 40,
     paddingHorizontal: 30,
+    marginBottom: 30,
+  },
+  logoBackground: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    backgroundColor: 'rgba(255,255,255,0.2)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 20,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 8,
   },
   title: {
     fontSize: 24,
     fontWeight: '700',
     color: 'white',
-    marginTop: 16,
     marginBottom: 8,
   },
   subtitle: {
     fontSize: 16,
-    color: 'white',
-    opacity: 0.9,
+    color: 'rgba(255,255,255,0.8)',
     textAlign: 'center',
   },
   content: {
-    flex: 1,
-    padding: 20,
+    paddingHorizontal: 20,
   },
   section: {
     backgroundColor: 'white',

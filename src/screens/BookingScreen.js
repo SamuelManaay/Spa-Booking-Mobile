@@ -9,19 +9,21 @@ import {
   Alert,
   Platform,
   Dimensions,
+  StatusBar,
 } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
+import { useAppSettings } from '../context/AppSettingsContext';
 import ApiService from '../services/ApiService';
 
 const { width } = Dimensions.get('window');
 
 export default function BookingScreen({ route, navigation }) {
+  const { getThemeColors } = useAppSettings();
   const { selectedServices } = route.params;
   const totalPrice = selectedServices.reduce((sum, service) => sum + parseFloat(service.price), 0);
   const totalDuration = selectedServices.reduce((sum, service) => sum + parseInt(service.duration), 0);
-  const [appSettings, setAppSettings] = useState({ color_theme: '#9FB9C7,#5B9CF1' });
   const [formData, setFormData] = useState({
     name: '',
     email: '',
@@ -33,23 +35,6 @@ export default function BookingScreen({ route, navigation }) {
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [availableTimeSlots, setAvailableTimeSlots] = useState([]);
-
-  useEffect(() => {
-    loadAppSettings();
-  }, []);
-
-  const loadAppSettings = async () => {
-    try {
-      const data = await ApiService.getAppSettings();
-      setAppSettings(data);
-    } catch (error) {
-      console.log('Using default settings');
-    }
-  };
-
-  const getThemeColors = () => {
-    return appSettings.color_theme ? appSettings.color_theme.split(',') : ['#9FB9C7', '#5B9CF1'];
-  };
 
   const generateTimeSlots = (selectedDate) => {
     const slots = [];
@@ -127,7 +112,12 @@ export default function BookingScreen({ route, navigation }) {
     }
     
     if (!phone.trim()) {
-      Alert.alert('Validation Error', 'Please enter your phone number');
+      Alert.alert('Validation Error', 'Mobile number is required');
+      return false;
+    }
+    
+    if (phone.trim().length < 10) {
+      Alert.alert('Validation Error', 'Please enter a valid mobile number (at least 10 digits)');
       return false;
     }
     
@@ -187,14 +177,27 @@ export default function BookingScreen({ route, navigation }) {
   };
 
   return (
-    <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
-      <View style={styles.serviceHeader}>
-        <LinearGradient
-          colors={getThemeColors()}
-          style={styles.serviceCard}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-        >
+    <View style={styles.container}>
+      <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
+      <LinearGradient
+        colors={[...getThemeColors(), '#667eea']}
+        style={styles.backgroundGradient}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+      >
+        <View style={styles.floatingElements}>
+          <View style={styles.floatingCircle1} />
+          <View style={styles.floatingCircle2} />
+        </View>
+        
+        <ScrollView style={styles.scrollContainer} showsVerticalScrollIndicator={false}>
+          <View style={styles.serviceHeader}>
+            <LinearGradient
+              colors={['rgba(255,255,255,0.2)', 'rgba(255,255,255,0.1)']}
+              style={styles.serviceCard}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+            >
           <View style={styles.serviceIconContainer}>
             <Ionicons name="flower" size={32} color="white" />
           </View>
@@ -212,10 +215,10 @@ export default function BookingScreen({ route, navigation }) {
               ))}
             </View>
           )}
-        </LinearGradient>
-      </View>
+            </LinearGradient>
+          </View>
 
-      <View style={styles.form}>
+          <View style={styles.form}>
         <Text style={styles.sectionTitle}>Your Information</Text>
         
         <View style={styles.inputGroup}>
@@ -243,14 +246,15 @@ export default function BookingScreen({ route, navigation }) {
         </View>
 
         <View style={styles.inputGroup}>
-          <Text style={styles.label}>Phone Number *</Text>
+          <Text style={styles.label}>Mobile Number *</Text>
           <TextInput
             style={styles.input}
             value={formData.phone}
             onChangeText={(value) => updateFormData('phone', value)}
-            placeholder="(555) 123-4567"
+            placeholder="Enter your mobile number (required)"
             placeholderTextColor="#bdbdbd"
             keyboardType="phone-pad"
+            maxLength={15}
           />
         </View>
 
@@ -342,7 +346,7 @@ export default function BookingScreen({ route, navigation }) {
           activeOpacity={0.8}
         >
           <LinearGradient
-            colors={getThemeColors()}
+            colors={['rgba(255,255,255,0.2)', 'rgba(255,255,255,0.1)']}
             style={styles.buttonGradient}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
@@ -350,16 +354,48 @@ export default function BookingScreen({ route, navigation }) {
             <Ionicons name="arrow-forward" size={24} color="white" />
             <Text style={styles.buttonText}>Review Booking</Text>
           </LinearGradient>
-        </TouchableOpacity>
-      </View>
-    </ScrollView>
+            </TouchableOpacity>
+          </View>
+        </ScrollView>
+      </LinearGradient>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f8fafc',
+  },
+  backgroundGradient: {
+    flex: 1,
+  },
+  floatingElements: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+  },
+  floatingCircle1: {
+    position: 'absolute',
+    top: '15%',
+    right: '8%',
+    width: 70,
+    height: 70,
+    borderRadius: 35,
+    backgroundColor: 'rgba(255,255,255,0.1)',
+  },
+  floatingCircle2: {
+    position: 'absolute',
+    bottom: '25%',
+    left: '10%',
+    width: 90,
+    height: 90,
+    borderRadius: 45,
+    backgroundColor: 'rgba(255,255,255,0.08)',
+  },
+  scrollContainer: {
+    flex: 1,
   },
   serviceHeader: {
     padding: 20,
@@ -419,13 +455,16 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   form: {
+    backgroundColor: 'rgba(255,255,255,0.1)',
+    margin: 20,
+    borderRadius: 20,
     padding: 20,
     paddingTop: 10,
   },
   sectionTitle: {
     fontSize: 22,
     fontWeight: '700',
-    color: '#1a202c',
+    color: 'white',
     marginBottom: 20,
     marginTop: 15,
   },
@@ -435,21 +474,17 @@ const styles = StyleSheet.create({
   label: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#2d3748',
+    color: 'white',
     marginBottom: 10,
   },
   input: {
-    borderWidth: 2,
-    borderColor: '#e2e8f0',
-    borderRadius: 16,
-    padding: 18,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.3)',
+    borderRadius: 12,
+    padding: 16,
     fontSize: 16,
-    backgroundColor: 'white',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 4,
-    elevation: 2,
+    backgroundColor: 'rgba(255,255,255,0.1)',
+    color: 'white',
   },
   textArea: {
     height: 100,
@@ -457,16 +492,16 @@ const styles = StyleSheet.create({
   dateTimeButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'white',
-    borderWidth: 2,
-    borderColor: '#e2e8f0',
-    borderRadius: 16,
-    padding: 18,
+    backgroundColor: 'rgba(255,255,255,0.1)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.3)',
+    borderRadius: 12,
+    padding: 16,
     marginTop: 8,
   },
   dateTimeText: {
     fontSize: 16,
-    color: '#2d3748',
+    color: 'white',
     marginLeft: 12,
     flex: 1,
   },
@@ -484,7 +519,7 @@ const styles = StyleSheet.create({
   },
   noTimesText: {
     fontSize: 14,
-    color: '#718096',
+    color: 'rgba(255,255,255,0.7)',
     fontStyle: 'italic',
   },
   timeSlot: {
